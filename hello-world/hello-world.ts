@@ -1,7 +1,6 @@
 import { proxyActivities } from '@temporalio/workflow';
-import { makeTestFunction, helpers } from '@temporalio/test/lib/helpers-integration';
-
-const run = makeTestFunction({ workflowsPath: __filename });
+import { Connection, Client } from '@temporalio/client';
+import { bundleWorkflowCode, Worker } from '@temporalio/worker';
 
 const activities = {
   async greet(name: string): Promise<string> {
@@ -17,10 +16,42 @@ export async function example(name: string): Promise<string> {
   return await greet(name);
 }
 
-run('TODO: hide the fact that this is reusing a test harness', async (t) => {
-  const { createWorker, executeWorkflow } = helpers(t);
-  const worker = await createWorker();
-  await worker.runUntil(async () => {
-    await executeWorkflow(example, { args: ['Temporal'] });
+async function main() {
+  const workflowBundle = await bundleWorkflowCode({
+    ...bundlerOptions,
+    workflowInterceptorModules: [],
+    workflowsPath: __filename,
   });
+  const taskQueue = 'my-task-queue';
+  const worker = await Worker.create({ workflowBundle, taskQueue, activities });
+  const connection = await Connection.connect();
+  const client = new Client({ connection });
+  await worker.runUntil(async () => {
+    await client.workflow.execute(example, {
+      taskQueue,
+      workflowId: 'my-workflow-id',
+      args: ['Temporal'],
+    });
+  });
+}
+
+const bundlerOptions = {
+  ignoreModules: [
+    '@temporalio/common/lib/internal-non-workflow',
+    '@temporalio/activity',
+    '@temporalio/client',
+    '@temporalio/testing',
+    '@temporalio/worker',
+    'crypto',
+    'module',
+    'path',
+    'stack-utils',
+    '@grpc/grpc-js',
+    'async-retry',
+    'uuid',
+  ],
+};
+
+main().catch((err) => {
+  console.error(err);
 });
