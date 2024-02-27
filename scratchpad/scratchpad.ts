@@ -18,13 +18,12 @@ type Request = {};
 const mySignal = defineSignal<[Request]>('mySignal');
 
 export async function myWorkflow(requests: Request[] = []): Promise<void> {
-  setHandler(mySignal, (input: Request) => {
-    requests.push(input);
+  setHandler(mySignal, async (input: Request) => {
+    await enqueueToExternalDb(input);
   });
 
   while (!workflowInfo().continueAsNewSuggested) {
-    const request = requests.shift()!;
-
+    const request = await dequeueFromExternalDb();
     await processSingleRequest(request);
   }
 
