@@ -17,40 +17,22 @@ type Request = {};
 
 const mySignal = defineSignal<[Request]>('mySignal');
 
-const activities = {
-  async enqueueToExternalDb(input: Request): Promise<string> {
-    return `ACK`;
-  },
-  async dequeueFromExternalDb(): Promise<Request> {
-    return {};
-  },
-};
-
-const { enqueueToExternalDb, dequeueFromExternalDb } = proxyActivities<typeof activities>({
-  startToCloseTimeout: '1 minute',
-});
-
 export async function myWorkflow(requests: Request[] = []): Promise<void> {
-  setHandler(mySignal, async (input: Request) => {
-    await enqueueToExternalDb(input);
+  setHandler(mySignal, (input: Request) => {
+    requests.push(input);
   });
 
   while (!workflowInfo().continueAsNewSuggested) {
-    const timeSinceStart = Date.now() - workflowInfo().runStartTime.getTime();
-    const shouldProcessMore = await condition(() => requests.length > 0, ms('24h') - timeSinceStart);
-    if (!shouldProcessMore) return;
-
     const request = requests.shift()!;
 
-    await handleSingleRequest(request);
+    await processSingleRequest(request);
   }
 
   await continueAsNew(requests);
 }
 
-async function handleSingleRequest(request: Request): Promise<string> {
-  const item = await dequeueFromExternalDb();
-  return processItem(item);
+async function processSingleRequest(request: Request): Promise<string> {
+  return 'processed';
 }
 
 async function starter(client: Client): Promise<void> {
@@ -66,7 +48,6 @@ async function starter(client: Client): Promise<void> {
 async function main(): Promise<void> {
   const worker = await Worker.create({
     workflowsPath: __filename,
-    activities,
     taskQueue,
     bundlerOptions: {
       ignoreModules: ['@temporalio/client', '@temporalio/worker'],
