@@ -7,7 +7,7 @@ const taskQueue = 'scratchpad';
 
 const activities = {
   async processMessage(msg: string): Promise<void> {
-    console.log(msg + '-processed');
+    console.log(msg + '-processed-by-handler-activity');
   },
 };
 
@@ -18,13 +18,22 @@ const { processMessage } = wf.proxyActivities<typeof activities>({
 const myVoidUpdate = wf.defineUpdate<void, [string]>('myUpdate');
 
 // This function would be implemented in the SDK
+function setHandlerActivity(updateDef, activity) {
+  wf.setHandler(updateDef, activity);
+}
+
+function setHandlerActivity<Ret, Args extends any[], Name extends string>(
+  updateDef: cl.UpdateDefinition<Ret, Args, Name>,
+  activity: (...args: Args) => Promise<Ret>
+) {
+  wf.setHandler(updateDef, activity);
+}
+
 function sdkSetHandlerActivity(
   updateDef: cl.UpdateDefinition<void, [string], string>,
   activity: (msg: string) => Promise<void>
 ) {
-  wf.setHandler(updateDef, async (msg: string): Promise<void> => {
-    activity(msg);
-  });
+  wf.setHandler(updateDef, activity);
 }
 
 export async function workflow(): Promise<void> {
@@ -75,6 +84,7 @@ async function starter(client: cl.Client): Promise<void> {
 async function main(): Promise<void> {
   const worker = await wo.Worker.create({
     workflowsPath: __filename,
+    activities,
     taskQueue,
     bundlerOptions: {
       ignoreModules: ['@temporalio/client', '@temporalio/worker'],
