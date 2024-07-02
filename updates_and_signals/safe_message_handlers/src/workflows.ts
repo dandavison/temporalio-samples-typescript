@@ -19,35 +19,42 @@ export async function clusterManagerWorkflow(input: ClusterManagerInput): Promis
   //
   // Message-handling API
   //
-  wf.setHandler(startClusterSignal, manager.startCluster);
-  wf.setHandler(shutdownClusterSignal, manager.shutDownCluster);
+  wf.setHandler(startClusterSignal, manager.startCluster.bind(manager));
+  wf.setHandler(shutdownClusterSignal, manager.shutDownCluster.bind(manager));
   // This is an update as opposed to a signal because the client may want to wait for nodes to be
   // allocated before sending work to those nodes. Returns the array of node names that were
   // allocated to the job.
-  wf.setHandler(assignNodesToJobUpdate, manager.assignNodesToJob, {
+  wf.setHandler(assignNodesToJobUpdate, manager.assignNodesToJob.bind(manager), {
     validator: async (input: AssignNodesToJobUpdateInput): Promise<void> => {
       if (input.numNodes <= 0) {
-        // TODO: Error or ApplicationFailure?
         throw new Error(`numNodes must be positive (got ${input.numNodes})`);
       }
     },
   });
   // Even though it returns nothing, this is an update because the client may want to track it, for
   // example to wait for nodes to be unassigned before reassigning them.
-  wf.setHandler(deleteJobUpdate, manager.deleteJob);
-  wf.setHandler(getClusterStatusQuery, manager.getStateSummary);
+  wf.setHandler(deleteJobUpdate, manager.deleteJob.bind(manager));
+  wf.setHandler(getClusterStatusQuery, manager.getStateSummary.bind(manager));
 
   //
   // Main workflow logic
   //
+  // The cluster manager workflow is a long-running workflow ("entity" workflow). Most of its logic
+  // lies in the message-processing handlers implented in the ClusterManager class. The main
+  // workflow itself is a loop that does the following:
   // - process messages
   // - perform health check at regular intervals
   // - continue-as-new when suggested
   //
+  const healthCheckIntervalSeconds = 10;
+
   await wf.condition(() => manager.state.clusterStarted);
   for (;;) {
     await manager.performHealthChecks();
-    await wf.condition(() => manager.state.clusterShutdown || wf.workflowInfo().continueAsNewSuggested, 10 * 60 * 1000);
+    await wf.condition(
+      () => manager.state.clusterShutdown || wf.workflowInfo().continueAsNewSuggested,
+      healthCheckIntervalSeconds * 1000
+    );
     if (manager.state.clusterShutdown) {
       break;
     }

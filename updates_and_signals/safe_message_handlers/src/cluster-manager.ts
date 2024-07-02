@@ -45,7 +45,7 @@ export class ClusterManager {
   startCluster(): void {
     this.state.clusterStarted = true;
     for (let i = 0; i < 25; i++) {
-      this.state.nodes[i.toString()] = null;
+      this.state.nodes.set(i.toString(), null);
     }
     wf.log.info('Cluster started');
   }
@@ -65,24 +65,24 @@ export class ClusterManager {
       throw new wf.ApplicationFailure('Cannot assign nodes to a job: Cluster is already shut down');
     }
     return await this.nodesMutex.runExclusive(async (): Promise<string[]> => {
-      if (this.state.nodes.has(input.jobName)) {
-        return this.state.nodes[input.jobName];
+      // Idempotency guard: if the job already has nodes assigned, then return these.
+      if (!new Set(this.state.nodes.values()).has(input.jobName)) {
+        const unassignedNodes = this.getUnassignedNodes();
+        if (input.numNodes > unassignedNodes.size) {
+          throw new wf.ApplicationFailure(
+            `Cannot assign ${input.numNodes} nodes; have only ${unassignedNodes.size} available`
+          );
+        }
+        const nodesToAssign = Array.from(unassignedNodes).slice(0, input.numNodes);
+        // This await would be dangerous without the lock held because it would allow interleaving
+        // with the deleteJob and performHealthCheck operations, both of which mutate
+        // self.state.nodes.
+        await assignNodesToJob({ nodes: nodesToAssign, jobName: input.jobName });
+        for (const node of nodesToAssign) {
+          this.state.nodes.set(node, input.jobName);
+        }
+        this.state.maxAssignedNodes = Math.max(this.state.maxAssignedNodes, this.getAssignedNodes().size);
       }
-      const unassignedNodes = this.getUnassignedNodes();
-      if (input.numNodes > unassignedNodes.size) {
-        throw new wf.ApplicationFailure(
-          `Cannot assign ${input.numNodes} nodes; have only ${unassignedNodes.size} available`
-        );
-      }
-      const nodesToAssign = Array.from(unassignedNodes).slice(0, input.numNodes);
-      // This await would be dangerous without the lock held because it would allow interleaving
-      // with the deleteJob and performHealthCheck operations, both of which mutate
-      // self.state.nodes.
-      await assignNodesToJob({ nodes: nodesToAssign, jobName: input.jobName });
-      for (const node of nodesToAssign) {
-        this.state.nodes[node] = input.jobName;
-      }
-      this.state.maxAssignedNodes = Math.max(this.state.maxAssignedNodes, this.getAssignedNodes().size);
       return Array.from(this.getAssignedNodes(input.jobName)).sort();
     });
   }
@@ -104,7 +104,7 @@ export class ClusterManager {
       // self.state.nodes.
       await unassignNodesForJob({ nodes: nodesToUnassign, jobName: input.jobName });
       for (const node of nodesToUnassign) {
-        this.state.nodes[node] = input.jobName;
+        this.state.nodes.set(node, input.jobName);
       }
     });
   }
@@ -113,7 +113,7 @@ export class ClusterManager {
     await this.nodesMutex.runExclusive(async () => {
       const badNodes = await findBadNodes({ nodesToCheck: Array.from(this.getAssignedNodes()) });
       for (const node of badNodes) {
-        this.state.nodes[node] = 'BAD!';
+        this.state.nodes.set(node, 'BAD!');
       }
     });
   }
