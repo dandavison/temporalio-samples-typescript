@@ -1,24 +1,24 @@
-export interface AllocateNodesToJobInput {
+interface AssignNodesToJobInput {
   nodes: string[];
   jobName: string;
 }
 
-export interface DeallocateNodesForJobInput {
+interface UnassignNodesForJobInput {
   nodes: string[];
   jobName: string;
 }
 
-export interface FindBadNodesInput {
+interface FindBadNodesInput {
   nodesToCheck: string[];
 }
 
-export async function allocateNodesToJob(input: AllocateNodesToJobInput): Promise<void> {
+export async function assignNodesToJob(input: AssignNodesToJobInput): Promise<void> {
   console.log(`Assigning nodes ${input.nodes} to job ${input.jobName}`);
   await new Promise((resolve) => setTimeout(resolve, 100)); // Simulate async operation
 }
 
-export async function deallocateNodesForJob(input: DeallocateNodesForJobInput): Promise<void> {
-  console.log(`Deallocating nodes ${input.nodes} from job ${input.jobName}`);
+export async function unassignNodesForJob(input: UnassignNodesForJobInput): Promise<void> {
+  console.log(`Unassigning nodes ${input.nodes} from job ${input.jobName}`);
   await new Promise((resolve) => setTimeout(resolve, 100)); // Simulate async operation
 }
 

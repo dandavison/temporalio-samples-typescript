@@ -26,6 +26,7 @@
     "@temporalio/client": "^1.9.0",
     "@temporalio/worker": "^1.9.0",
     "@temporalio/workflow": "^1.9.0",
+    "async-mutex": "^0.5.0",
     "nanoid": "3.x"
   },
   "devDependencies": {
