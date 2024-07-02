@@ -43,6 +43,7 @@ export class ClusterManager {
   }
 
   startCluster(): void {
+    wf.log.info(`>>>> startCluster`);
     this.state.clusterStarted = true;
     for (let i = 0; i < 25; i++) {
       this.state.nodes.set(i.toString(), null);
@@ -51,12 +52,14 @@ export class ClusterManager {
   }
 
   async shutDownCluster(): Promise<void> {
+    wf.log.info(`>>>> shutDownCluster`);
     await wf.condition(() => this.state.clusterStarted);
     this.state.clusterShutdown = true;
     wf.log.info('Cluster shutdown');
   }
 
   async assignNodesToJob(input: AssignNodesToJobUpdateInput): Promise<string[]> {
+    wf.log.info(`>>>> assignNodesToJob`);
     await wf.condition(() => this.state.clusterStarted);
     if (this.state.clusterShutdown) {
       // If you want the client to receive a failure, either add an update validator and throw the
@@ -88,6 +91,7 @@ export class ClusterManager {
   }
 
   async deleteJob(input: DeleteJobUpdateInput) {
+    wf.log.info(`>>>> deleteJob`);
     await wf.condition(() => this.state.clusterStarted);
     if (this.state.clusterShutdown) {
       // If you want the client to receive a failure, either add an update validator and throw the
@@ -96,6 +100,7 @@ export class ClusterManager {
       throw new wf.ApplicationFailure('Cannot delete job: Cluster is already shut down');
     }
     await this.nodesMutex.runExclusive(async () => {
+      wf.log.info(`>>>> deleteJob lock held`);
       const nodesToUnassign = Array.from(this.state.nodes.entries())
         .filter(([_, v]) => v === input.jobName)
         .map(([k, _]) => k);
@@ -111,6 +116,7 @@ export class ClusterManager {
 
   async performHealthChecks(): Promise<void> {
     await this.nodesMutex.runExclusive(async () => {
+      wf.log.info(`>>>> performHealthChecks`);
       const badNodes = await findBadNodes({ nodesToCheck: Array.from(this.getAssignedNodes()) });
       for (const node of badNodes) {
         this.state.nodes.set(node, 'BAD!');

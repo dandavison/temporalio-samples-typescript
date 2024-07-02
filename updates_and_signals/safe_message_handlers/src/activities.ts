@@ -23,6 +23,7 @@ export async function unassignNodesForJob(input: UnassignNodesForJobInput): Prom
 }
 
 export async function findBadNodes(input: FindBadNodesInput): Promise<string[]> {
+  console.log('findBadNodes');
   await new Promise((resolve) => setTimeout(resolve, 100)); // Simulate async operation
   const badNodes = input.nodesToCheck.filter((n) => parseInt(n) % 5 === 0);
   if (badNodes.length) {
