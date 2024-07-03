@@ -66,5 +66,6 @@ export async function clusterManagerWorkflow(input: ClusterManagerInput): Promis
       await wf.continueAsNew<typeof clusterManagerWorkflow>({ state: manager.getState() });
     }
   }
+  console.log('🟥 workflow exiting');
   return manager.getStateSummary();
 }

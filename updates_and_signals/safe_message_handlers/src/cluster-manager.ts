@@ -43,6 +43,7 @@ export class ClusterManager {
   }
 
   startCluster(): void {
+    wf.log.info('🟦 startCluster signal');
     this.state.clusterStarted = true;
     for (let i = 0; i < 25; i++) {
       this.state.nodes.set(i.toString(), null);
@@ -51,12 +52,14 @@ export class ClusterManager {
   }
 
   async shutDownCluster(): Promise<void> {
+    wf.log.info('🟦 shutDownCluster signal');
     await wf.condition(() => this.state.clusterStarted);
     this.state.clusterShutdown = true;
     wf.log.info('Cluster shutdown');
   }
 
   async assignNodesToJob(input: AssignNodesToJobUpdateInput): Promise<ClusterManagerStateSummary> {
+    wf.log.info('🟦 assignNodesToJob update');
     await wf.condition(() => this.state.clusterStarted);
     if (this.state.clusterShutdown) {
       // If you want the client to receive a failure, either add an update validator and throw the
@@ -65,7 +68,7 @@ export class ClusterManager {
       throw new wf.ApplicationFailure('Cannot assign nodes to a job: Cluster is already shut down');
     }
     return await this.nodesMutex.runExclusive(async (): Promise<ClusterManagerStateSummary> => {
-      // Idempotency guard: do nothing if the job already has nodes assigned.
+      // Idempotency guard: if the job already has nodes assigned, then return these.
       if (!new Set(this.state.nodes.values()).has(input.jobName)) {
         const unassignedNodes = this.getUnassignedNodes();
         if (input.numNodes > unassignedNodes.size) {
@@ -83,11 +86,13 @@ export class ClusterManager {
         }
         this.state.maxAssignedNodes = Math.max(this.state.maxAssignedNodes, this.getAssignedNodes().size);
       }
+      wf.log.info(`🟦 after assignNodesToJob update: ${JSON.stringify(this.getStateSummary())}`);
       return this.getStateSummary();
     });
   }
 
   async deleteJob(input: DeleteJobUpdateInput) {
+    wf.log.info('🟦 deleteJob update');
     await wf.condition(() => this.state.clusterStarted);
     if (this.state.clusterShutdown) {
       // If you want the client to receive a failure, either add an update validator and throw the
@@ -106,6 +111,7 @@ export class ClusterManager {
       for (const node of nodesToUnassign) {
         this.state.nodes.set(node, null);
       }
+      wf.log.info(`🟦 after deleteJob update: ${JSON.stringify(this.getStateSummary())}`);
     });
   }
 
