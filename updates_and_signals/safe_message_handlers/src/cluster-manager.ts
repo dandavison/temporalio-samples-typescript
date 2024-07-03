@@ -12,13 +12,8 @@ const { assignNodesToJob, unassignNodesForJob } = wf.proxyActivities<typeof acti
   startToCloseTimeout: '1 minute',
 });
 
-const { findBadNodes } = wf.proxyActivities<typeof activities>({
+const { performHealthChecks } = wf.proxyActivities<typeof activities>({
   startToCloseTimeout: '1 minute',
-  retry: {
-    // This activity is called with the nodexMutex held. We do not retry, since retries would block
-    // cluster operations.
-    maximumAttempts: 1,
-  },
 });
 
 // ClusterManagerWorkflow keeps track of the job assignments of a cluster of nodes. It exposes an
@@ -109,10 +104,9 @@ export class ClusterManager {
     });
   }
 
-  async performHealthChecks(): Promise<void> {
-    wf.log.info('performHealthChecks');
+  async notifyBadNodes(badNodes: string[]): Promise<void> {
+    wf.log.info('handleBadNodesNotification');
     await this.nodesMutex.runExclusive(async () => {
-      const badNodes = await findBadNodes({ nodesToCheck: Array.from(this.getAssignedNodes()) });
       for (const node of badNodes) {
         this.state.nodes.set(node, 'BAD!');
       }

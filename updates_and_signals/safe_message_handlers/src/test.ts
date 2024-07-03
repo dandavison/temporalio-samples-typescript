@@ -52,6 +52,19 @@ async function testClusterManager() {
   assert.deepEqual(wfResult, queryResult);
 }
 
+async function testHealthCheck() {
+  const workflow = await startClusterManager();
+  await workflow.signal(startClusterSignal);
+  const request1 = {
+    numNodes: 15,
+    jobName: 'job1',
+  };
+  const updateResult = await workflow.executeUpdate(assignNodesToJobUpdate, {
+    args: [request1],
+  });
+  assert.equal(updateResult.assignedNodes, request1.numNodes);
+}
+
 async function runTests() {
   for (const fn of [testClusterManager]) {
     console.log(fn.name);
