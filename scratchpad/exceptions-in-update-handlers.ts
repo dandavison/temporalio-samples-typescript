@@ -9,11 +9,13 @@ const myUpdate = wf.defineUpdate('myUpdate');
 
 export async function workflow(name: string): Promise<string> {
   let updateHasStarted = false;
-  let workflowHasStarted = true;
   wf.setHandler(myUpdate, async () => {
-    await wf.condition(() => workflowHasStarted);
     updateHasStarted = true;
-    throw new wf.ApplicationFailure('update handler threw ApplicationFailure');
+    if (true) {
+      throw new wf.ApplicationFailure('update handler threw ApplicationFailure');
+    } else {
+      throw new Error('update handler threw error');
+    }
   });
   await wf.condition(() => updateHasStarted);
   return 'wf-result';
@@ -28,7 +30,7 @@ async function starter(client: cl.Client): Promise<void> {
   });
   try {
     await handle.executeUpdate(myUpdate);
-    console.log(`updResult: ${await handle.result()}`);
+    throw new Error('unreacahable');
   } catch (err) {
     console.error(`Error on executeUpdate: ${err}`);
   }
