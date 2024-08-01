@@ -1,5 +1,6 @@
 import * as wf from '@temporalio/workflow';
 import * as cl from '@temporalio/client';
+import * as co from '@temporalio/common';
 import * as wo from '@temporalio/worker';
 
 const workflowId = __filename;
@@ -19,7 +20,7 @@ async function starter(client: cl.Client): Promise<void> {
   const w = await client.workflow.start(workflowThatWillBeCanceledWithUpdateInProgress, {
     taskQueue,
     workflowId,
-    workflowIdReusePolicy: cl.WorkflowIdReusePolicy.WORKFLOW_ID_REUSE_POLICY_TERMINATE_IF_RUNNING,
+    workflowIdReusePolicy: co.WorkflowIdReusePolicy.WORKFLOW_ID_REUSE_POLICY_TERMINATE_IF_RUNNING,
   });
   const u = await w.startUpdate(updateThatShouldResultInFailedDueToWfCancellationError, {
     waitForStage: cl.WorkflowUpdateStage.ACCEPTED,
