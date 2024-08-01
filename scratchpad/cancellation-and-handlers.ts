@@ -5,44 +5,27 @@ import * as wo from '@temporalio/worker';
 const workflowId = __filename;
 const taskQueue = __filename;
 
-const myUpdate = wf.defineUpdate('myUpdate');
+const updateThatShouldResultInFailedDueToWfCancellationError = wf.defineUpdate('utsrifdtwce');
 
 // A workflow that is canceled while handlers are running.
-export async function workflow(name: string): Promise<void> {
-  wf.setHandler(myUpdate, async () => {
-    // await wf.condition(() => false);
-    try {
-      await wf.condition(() => false);
-    } catch (err) {
-      throw err;
-      // throw new wf.ApplicationFailure(`Caught ${err} in update handler; failing update`);
-    }
+export async function workflowThatWillBeCanceledWithUpdateInProgress(): Promise<void> {
+  wf.setHandler(updateThatShouldResultInFailedDueToWfCancellationError, async () => {
+    await wf.condition(() => false);
   });
   await wf.condition(() => false);
 }
 
 async function starter(client: cl.Client): Promise<void> {
-  const wfHandle = await client.workflow.start(workflow, {
+  const w = await client.workflow.start(workflowThatWillBeCanceledWithUpdateInProgress, {
     taskQueue,
     workflowId,
-    args: ['Temporal'],
     workflowIdReusePolicy: cl.WorkflowIdReusePolicy.WORKFLOW_ID_REUSE_POLICY_TERMINATE_IF_RUNNING,
   });
-  const upHandle = await wfHandle.startUpdate(myUpdate, { waitForStage: cl.WorkflowUpdateStage.ACCEPTED });
-  // await new Promise((r) => setTimeout(r, 1000));
-  await wfHandle.cancel();
-  try {
-    await upHandle.result();
-    throw new Error('unreachable');
-  } catch (err) {
-    console.error(`Client: error on upHandle.result(): ${err} ${(err as cl.WorkflowUpdateFailedError).cause?.message}`);
-  }
-  try {
-    console.log(`wfResult: ${await wfHandle.result()}`);
-    throw new Error('unreachable');
-  } catch (err) {
-    console.error(`Client: error on wfHandle.result(): ${err}`);
-  }
+  const u = await w.startUpdate(updateThatShouldResultInFailedDueToWfCancellationError, {
+    waitForStage: cl.WorkflowUpdateStage.ACCEPTED,
+  });
+  await w.cancel();
+  await u.result();
 }
 
 async function main(): Promise<void> {
