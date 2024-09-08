@@ -1,9 +1,6 @@
-### Update Sample
+### Introduction
 
-This workflow represents a counter that can be mutated via an update called
-`fetchAndAdd`. The update adds its argument to the counter and returns the
-previous value of the counter. The update validator is used to reject negative
-arguments (rejected updates are not included in workflow history).
+An introduction to Queries, Signals, and Updates.
 
 ### Running this sample
 

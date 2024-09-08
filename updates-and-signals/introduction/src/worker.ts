@@ -1,11 +1,11 @@
 // @@@SNIPSTART typescript-message-passing-introduction
-import { NativeConnection, Worker } from '@temporalio/worker';
+import * as wo from '@temporalio/worker';
 
 async function run() {
-  const connection = await NativeConnection.connect({
+  const connection = await wo.NativeConnection.connect({
     address: 'localhost:7233',
   });
-  const worker = await Worker.create({
+  const worker = await wo.Worker.create({
     connection,
     namespace: 'default',
     taskQueue: 'my-task-queue',
