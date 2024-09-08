@@ -1,50 +1,55 @@
-import { proxyActivities, inWorkflowContext } from '@temporalio/workflow';
-import { Connection, Client, WorkflowIdReusePolicy } from '@temporalio/client';
-import { Worker, DefaultLogger, Runtime } from '@temporalio/worker';
+import * as wf from '@temporalio/workflow';
+import * as cl from '@temporalio/client';
+import * as wo from '@temporalio/worker';
 
-const workflowId = 'scratchpad';
-const taskQueue = 'scratchpad';
+const workflowId = 'wid';
+const taskQueue = 'tq';
+export const fetchAndAdd = wf.defineUpdate<number, [number]>('fetchAndAdd');
 
-const activities = {
-  async activity(name: string): Promise<string> {
-    return `Hello, ${name}!`;
-  },
-};
+export async function workflow(): Promise<void> {
+  var count = 0;
 
-const { activity } = proxyActivities<typeof activities>({
-  startToCloseTimeout: '1 minute',
-});
+  const handler = (arg: number) => {
+    const prevCount = count;
+    count += arg;
+    return prevCount;
+  };
 
-export async function workflow(name: string): Promise<string> {
-  return await activity(name);
+  const validator = (arg: number) => {
+    if (arg < 0) {
+      throw new Error('Argument must not be negative');
+    }
+  };
+
+  wf.setHandler(fetchAndAdd, handler, { validator });
+
+  await wf.condition(() => count != 0);
 }
 
-async function starter(client: Client): Promise<void> {
-  const result = await client.workflow.execute(workflow, {
+async function starter(client: cl.Client): Promise<void> {
+  const wfHandle = await client.workflow.start(workflow, {
     taskQueue,
     workflowId,
-    args: ['Temporal'],
-    workflowIdReusePolicy: WorkflowIdReusePolicy.WORKFLOW_ID_REUSE_POLICY_TERMINATE_IF_RUNNING,
+    workflowIdReusePolicy: cl.WorkflowIdReusePolicy.WORKFLOW_ID_REUSE_POLICY_TERMINATE_IF_RUNNING,
   });
-  console.log(result);
+  await wfHandle.executeUpdate(fetchAndAdd, { args: [-1] });
 }
 
 async function main(): Promise<void> {
-  const worker = await Worker.create({
+  const worker = await wo.Worker.create({
     workflowsPath: __filename,
-    activities,
     taskQueue,
     bundlerOptions: {
       ignoreModules: ['@temporalio/client', '@temporalio/worker'],
     },
   });
-  const connection = await Connection.connect();
-  const client = new Client({ connection });
+  const connection = await cl.Connection.connect();
+  const client = new cl.Client({ connection });
   await worker.runUntil(starter(client));
 }
 
-if (!inWorkflowContext()) {
-  Runtime.install({ logger: new DefaultLogger('WARN') });
+if (!wf.inWorkflowContext()) {
+  wo.Runtime.install({ logger: new wo.DefaultLogger('WARN') });
   main().catch((err) => {
     console.error(err);
     process.exit(1);
