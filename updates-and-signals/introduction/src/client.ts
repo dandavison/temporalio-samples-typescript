@@ -27,7 +27,7 @@ async function run() {
   console.log(`language changed: ${previousLanguage} -> ${currentLanguage}`);
 
   const updateHandle = await handle.startUpdate(setLanguage, {
-    args: [Language.ENGLISH],
+    args: [Language.ARABIC],
     waitForStage: cl.WorkflowUpdateStage.ACCEPTED,
   });
   previousLanguage = await updateHandle.result();

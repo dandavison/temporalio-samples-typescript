@@ -9,7 +9,7 @@ async function run() {
     connection,
     namespace: 'default',
     taskQueue: 'my-task-queue',
-    workflowsPath: require.resolve('./workflows'),
+    workflowsPath: require.resolve('./workflowWithAsyncHandlers'),
   });
   await worker.run();
 }

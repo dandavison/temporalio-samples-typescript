@@ -11,19 +11,26 @@ export enum Language {
   HINDI = 'HINDI',
 }
 
-export async function callGreetingService(toLanguage: Language): Promise<string | undefined> {
-  const greetings = {
-    [Language.ENGLISH]: 'Hello, world',
-    [Language.CHINESE]: '你好，世界',
-    [Language.FRENCH]: 'Bonjour, monde',
-    [Language.SPANISH]: '¡Hola mundo',
-    [Language.PORTUGUESE]: 'Olá mundo',
-    [Language.ARABIC]: 'مرحبا بالعالم',
-    [Language.HINDI]: 'नमस्ते दुनिया',
-  };
-  await new Promise((resolve) => setTimeout(resolve, 200)); // Simulate a network call
-  return greetings[toLanguage];
+const activities = {
+  callGreetingService: async (toLanguage: Language): Promise<string | undefined> => {
+    const greetings = {
+      [Language.ENGLISH]: 'Hello, world',
+      [Language.CHINESE]: '你好，世界',
+      [Language.FRENCH]: 'Bonjour, monde',
+      [Language.SPANISH]: '¡Hola mundo',
+      [Language.PORTUGUESE]: 'Olá mundo',
+      [Language.ARABIC]: 'مرحبا بالعالم',
+      [Language.HINDI]: 'नमस्ते दुनिया',
+    };
+    await new Promise((resolve) => setTimeout(resolve, 200)); // Simulate a network call
+    return greetings[toLanguage];
+  }  
 }
+
+
+const { callGreetingService } = wf.proxyActivities<typeof activities>({
+  startToCloseTimeout: '1 minute',
+});
 
 interface GetLanguagesInput {
   includeUnsupported: boolean;
@@ -73,8 +80,10 @@ export async function greetingWorkflow(): Promise<string> {
         // Simulate an async call to a greeting service
         await new Promise((resolve) => setTimeout(resolve, 200));
         if (!(newLanguage in greetings)) {
-          // 👉 An update validator cannot be async, so cannot be used to check that the remote
-          // call_greeting_service supports the requested language. Raising ApplicationError
+          const greeting = await callGreetingService(newLanguage);
+          if (!greeting) {
+            // 👉 An update validator cannot be async, so cannot be used to check that the remote
+            // call_greeting_service supports the requested language. Raising ApplicationError
           // will fail the Update, but the WorkflowExecutionUpdateAccepted event will still be
           // added to history.
           throw new wf.ApplicationFailure(`${newLanguage} is not supported by the greeting service`);
