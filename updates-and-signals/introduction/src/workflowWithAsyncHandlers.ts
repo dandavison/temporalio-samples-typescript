@@ -1,0 +1,95 @@
+import * as wf from '@temporalio/workflow';
+import { Mutex } from 'async-mutex';
+
+export enum Language {
+  CHINESE = 'CHINESE',
+  ENGLISH = 'ENGLISH',
+  FRENCH = 'FRENCH',
+  SPANISH = 'SPANISH',
+  PORTUGUESE = 'PORTUGUESE',
+  ARABIC = 'ARABIC',
+  HINDI = 'HINDI',
+}
+
+export async function callGreetingService(toLanguage: Language): Promise<string | undefined> {
+  const greetings = {
+    [Language.ENGLISH]: 'Hello, world',
+    [Language.CHINESE]: '你好，世界',
+    [Language.FRENCH]: 'Bonjour, monde',
+    [Language.SPANISH]: '¡Hola mundo',
+    [Language.PORTUGUESE]: 'Olá mundo',
+    [Language.ARABIC]: 'مرحبا بالعالم',
+    [Language.HINDI]: 'नमस्ते दुनिया',
+  };
+  await new Promise((resolve) => setTimeout(resolve, 200)); // Simulate a network call
+  return greetings[toLanguage];
+}
+
+interface GetLanguagesInput {
+  includeUnsupported: boolean;
+}
+
+interface ApproveInput {
+  name: string;
+}
+
+export const getLanguages = wf.defineQuery<string[], [GetLanguagesInput]>('getLanguages');
+export const approve = wf.defineSignal<[ApproveInput]>('approve');
+export const setLanguage = wf.defineUpdate<string, [string]>('setLanguage');
+export const getLanguage = wf.defineQuery<string>('getLanguage');
+
+export async function greetingWorkflow(): Promise<string> {
+  const greetings = {
+    [Language.ENGLISH]: 'Hello, world',
+    [Language.CHINESE]: '你好，世界',
+  };
+
+  let approvedForRelease = false;
+  let approverName: string | undefined;
+  let language = Language.ENGLISH;
+  const lock = new Mutex();
+
+  wf.setHandler(getLanguages, (input: GetLanguagesInput): string[] => {
+    // 👉 A Query handler returns a value: it can inspect but must not mutate the Workflow state.
+    if (input.includeUnsupported) {
+      return Object.values(Language);
+    } else {
+      return Object.keys(greetings);
+    }
+  });
+
+  wf.setHandler(approve, (input) => {
+    // 👉 A Signal handler mutates the Workflow state but cannot return a value.
+    approvedForRelease = true;
+    approverName = input.name;
+  });
+
+  wf.setHandler(setLanguage, async (newLanguage) => {
+    // 👉 An Update handler can mutate the Workflow state and return a value.
+    // 👉 Since this update handler is async, it can execute an activity.
+    if (!(newLanguage in greetings)) {
+      // 👉 Do the following with the lock held to ensure that multiple calls to set_language are processed in order.
+      await lock.runExclusive(async () => {
+        // Simulate an async call to a greeting service
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        if (!(newLanguage in greetings)) {
+          // 👉 An update validator cannot be async, so cannot be used to check that the remote
+          // call_greeting_service supports the requested language. Raising ApplicationError
+          // will fail the Update, but the WorkflowExecutionUpdateAccepted event will still be
+          // added to history.
+          throw new wf.ApplicationFailure(`${newLanguage} is not supported by the greeting service`);
+        }
+      });
+    }
+    const previousLanguage = language;
+    language = newLanguage as Language;
+    return previousLanguage;
+  });
+
+  wf.setHandler(getLanguage, () => {
+    return language;
+  });
+
+  await wf.condition(() => approvedForRelease);
+  return greetings[language];
+}
