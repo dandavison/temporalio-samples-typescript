@@ -24,9 +24,8 @@ const activities = {
     };
     await new Promise((resolve) => setTimeout(resolve, 200)); // Simulate a network call
     return greetings[toLanguage];
-  }  
-}
-
+  },
+};
 
 const { callGreetingService } = wf.proxyActivities<typeof activities>({
   startToCloseTimeout: '1 minute',
@@ -40,10 +39,10 @@ interface ApproveInput {
   name: string;
 }
 
-export const getLanguages = wf.defineQuery<string[], [GetLanguagesInput]>('getLanguages');
+export const getLanguages = wf.defineQuery<Language[], [GetLanguagesInput]>('getLanguages');
 export const approve = wf.defineSignal<[ApproveInput]>('approve');
-export const setLanguage = wf.defineUpdate<string, [string]>('setLanguage');
-export const getLanguage = wf.defineQuery<string>('getLanguage');
+export const setLanguage = wf.defineUpdate<Language, [Language]>('setLanguage');
+export const getLanguage = wf.defineQuery<Language>('getLanguage');
 
 export async function greetingWorkflow(): Promise<string> {
   const greetings = {
@@ -56,12 +55,12 @@ export async function greetingWorkflow(): Promise<string> {
   let language = Language.ENGLISH;
   const lock = new Mutex();
 
-  wf.setHandler(getLanguages, (input: GetLanguagesInput): string[] => {
-    // 👉 A Query handler returns a value: it can inspect but must not mutate the Workflow state.
+  // 👉 A Query handler returns a value: it can inspect but must not mutate the Workflow state.
+  wf.setHandler(getLanguages, (input: GetLanguagesInput): Language[] => {
     if (input.includeUnsupported) {
       return Object.values(Language);
     } else {
-      return Object.keys(greetings);
+      return Object.keys(greetings) as Language[];
     }
   });
 
@@ -84,14 +83,15 @@ export async function greetingWorkflow(): Promise<string> {
           if (!greeting) {
             // 👉 An update validator cannot be async, so cannot be used to check that the remote
             // call_greeting_service supports the requested language. Raising ApplicationError
-          // will fail the Update, but the WorkflowExecutionUpdateAccepted event will still be
-          // added to history.
-          throw new wf.ApplicationFailure(`${newLanguage} is not supported by the greeting service`);
+            // will fail the Update, but the WorkflowExecutionUpdateAccepted event will still be
+            // added to history.
+            throw new wf.ApplicationFailure(`${newLanguage} is not supported by the greeting service`);
+          }
         }
       });
     }
     const previousLanguage = language;
-    language = newLanguage as Language;
+    language = newLanguage;
     return previousLanguage;
   });
 
