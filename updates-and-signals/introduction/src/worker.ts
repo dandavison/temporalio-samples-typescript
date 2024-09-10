@@ -1,5 +1,6 @@
 // @@@SNIPSTART typescript-message-passing-introduction
 import * as wo from '@temporalio/worker';
+import { activities } from './workflows';
 
 async function run() {
   const connection = await wo.NativeConnection.connect({
@@ -9,7 +10,8 @@ async function run() {
     connection,
     namespace: 'default',
     taskQueue: 'my-task-queue',
-    workflowsPath: require.resolve('./workflowWithAsyncHandlers'),
+    workflowsPath: require.resolve('./workflows'),
+    activities,
   });
   await worker.run();
 }

@@ -1,40 +1,45 @@
 // @@@SNIPSTART typescript-message-passing-introduction
 import * as cl from '@temporalio/client';
-import {
-  greetingWorkflow,
-  getLanguages,
-  approve,
-  setLanguage,
-  getLanguage,
-  Language,
-} from './workflowWithAsyncHandlers';
+import * as greetingWorkflow from './workflows';
+import { Language } from './workflows';
+import { nanoid } from 'nanoid';
 
-async function run() {
+export async function run() {
   const connection = await cl.Connection.connect({ address: 'localhost:7233' });
   const client = new cl.Client({ connection });
-
-  const handle = await client.workflow.start(greetingWorkflow, {
+  const handle = await client.workflow.start(greetingWorkflow.greetingWorkflow, {
     taskQueue: 'my-task-queue',
     args: [],
-    workflowId: 'greeting-workflow-1234',
+    workflowId: `messages-introduction-${nanoid()}`,
   });
 
-  const supportedLanguages = await handle.query(getLanguages, { includeUnsupported: false });
+  const supportedLanguages = await handle.query(greetingWorkflow.getLanguages, { includeUnsupported: false });
   console.log(`supported languages: ${supportedLanguages}`);
 
-  let previousLanguage = await handle.executeUpdate(setLanguage, { args: [Language.CHINESE] });
-  let currentLanguage = await handle.query(getLanguage);
+  // Use executeUpdate to change the language
+  let previousLanguage = await handle.executeUpdate(greetingWorkflow.setLanguage, {
+    args: [Language.CHINESE],
+  });
+  let currentLanguage = await handle.query(greetingWorkflow.getLanguage);
   console.log(`language changed: ${previousLanguage} -> ${currentLanguage}`);
 
-  const updateHandle = await handle.startUpdate(setLanguage, {
-    args: [Language.ARABIC],
+  // Use startUpdate to change the language
+  const updateHandle = await handle.startUpdate(greetingWorkflow.setLanguage, {
+    args: [Language.ENGLISH],
     waitForStage: cl.WorkflowUpdateStage.ACCEPTED,
   });
   previousLanguage = await updateHandle.result();
-  currentLanguage = await handle.query(getLanguage);
+  currentLanguage = await handle.query(greetingWorkflow.getLanguage);
   console.log(`language changed: ${previousLanguage} -> ${currentLanguage}`);
 
-  await handle.signal(approve, { name: '' });
+  // Use an async update handler that calls an activity to change the language
+  previousLanguage = await handle.executeUpdate(greetingWorkflow.setLanguageUsingActivity, {
+    args: [Language.ARABIC],
+  });
+  currentLanguage = await handle.query(greetingWorkflow.getLanguage);
+  console.log(`language changed: ${previousLanguage} -> ${currentLanguage}`);
+
+  await handle.signal(greetingWorkflow.approve, { name: '' });
   console.log(await handle.result());
 }
 
