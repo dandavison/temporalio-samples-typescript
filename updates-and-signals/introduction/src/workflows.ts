@@ -28,14 +28,9 @@ export const getLanguage = wf.defineQuery<Language>('getLanguage');
 export async function greetingWorkflow(): Promise<string> {
   // The workflow has built-in support for two languages only (see remote
   // greeting service below for support for more languages).
-  const greetings = {
+  const greetings: Partial<Record<Language, string>> = {
     [Language.ENGLISH]: 'Hello, world',
     [Language.CHINESE]: '你好，世界',
-    [Language.FRENCH]: '',
-    [Language.SPANISH]: '',
-    [Language.PORTUGUESE]: '',
-    [Language.ARABIC]: '',
-    [Language.HINDI]: '',
   };
 
   let approvedForRelease = false;
@@ -103,7 +98,7 @@ export async function greetingWorkflow(): Promise<string> {
   });
 
   await wf.condition(() => approvedForRelease);
-  return greetings[language];
+  return greetings[language]!;
 }
 
 export const activities = {
