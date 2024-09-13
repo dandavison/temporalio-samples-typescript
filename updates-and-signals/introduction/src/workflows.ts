@@ -1,3 +1,4 @@
+import * as common from '@temporalio/common';
 import * as wf from '@temporalio/workflow';
 import { Mutex } from 'async-mutex';
 
@@ -19,6 +20,42 @@ interface ApproveInput {
   name: string;
 }
 
+interface MyActivityOutput {
+  x: number;
+  y: number;
+}
+
+interface MyWorkflowOutput {
+  name: string;
+}
+
+export const activities = {
+  callGreetingService: async (toLanguage: Language): Promise<string | undefined> => {
+    // The remote greeting service supports more languages.
+    const greetings = {
+      [Language.ENGLISH]: 'Hello, world',
+      [Language.CHINESE]: '你好，世界',
+      [Language.FRENCH]: 'Bonjour, monde',
+      [Language.SPANISH]: 'Hola mundo',
+      [Language.PORTUGUESE]: 'Olá mundo',
+      [Language.ARABIC]: 'مرحبا بالعالم',
+      [Language.HINDI]: 'नमस्ते दुनिया',
+    };
+    await new Promise((resolve) => setTimeout(resolve, 200)); // Simulate a network call
+    return greetings[toLanguage];
+  },
+  myActivity: async (): Promise<MyActivityOutput> => {
+    return {
+      x: 1,
+      y: 2,
+    };
+  },
+};
+
+const { callGreetingService, myActivity } = wf.proxyActivities<typeof activities>({
+  startToCloseTimeout: '1 minute',
+});
+
 // 👉 Use the objects returned by defineQuery/defineSignal/defineUpdate to set
 // the message handlers in Workflow code, and to send messages from Client code.
 export const getLanguages = wf.defineQuery<Language[], [GetLanguagesInput]>('getLanguages');
@@ -26,6 +63,27 @@ export const approve = wf.defineSignal<[ApproveInput]>('approve');
 export const setLanguage = wf.defineUpdate<Language, [Language]>('setLanguage');
 export const setLanguageUsingActivity = wf.defineUpdate<Language, [Language]>('setLanguageUsingActivity');
 export const getLanguage = wf.defineQuery<Language>('getLanguage');
+
+export const mySignal = wf.defineSignal('mySignal');
+
+export async function myWorkflow(): Promise<MyWorkflowOutput> {
+  let x = 0;
+  let y = 0;
+  wf.setHandler(mySignal, async () => {
+    const data = await myActivity();
+    x = data.x;
+
+    // 🐛🐛 Bug!! If multiple instances of this handler are executing
+    // concurrently, then there may be times when the Workflow has x from one
+    // Activity execution and y from another.
+    await wf.sleep(500); // or await anything else
+
+    y = data.y;
+  });
+  return {
+    name: 'hello',
+  };
+}
 
 export async function greetingWorkflow(): Promise<string> {
   // The workflow has built-in support for two languages only (see remote
@@ -55,15 +113,21 @@ export async function greetingWorkflow(): Promise<string> {
     approverName = input.name;
   });
 
-  wf.setHandler(setLanguage, (newLanguage) => {
-    // 👉 An Update handler can mutate the Workflow state and return a value.
-    if (!(newLanguage in greetings)) {
-      throw new Error(`${newLanguage} is not supported`);
+  wf.setHandler(
+    setLanguage,
+    (newLanguage) => {
+      // 👉 An Update handler can mutate the Workflow state and return a value.
+      if (!(newLanguage in greetings)) {
+        throw new Error(`${newLanguage} is not supported`);
+      }
+      const previousLanguage = language;
+      language = newLanguage;
+      return previousLanguage;
+    },
+    {
+      unfinishedPolicy: common.HandlerUnfinishedPolicy.ABANDON,
     }
-    const previousLanguage = language;
-    language = newLanguage;
-    return previousLanguage;
-  });
+  );
 
   wf.setHandler(getLanguage, () => {
     return language;
@@ -103,24 +167,3 @@ export async function greetingWorkflow(): Promise<string> {
   await wf.condition(() => approvedForRelease);
   return greetings[language]!;
 }
-
-export const activities = {
-  callGreetingService: async (toLanguage: Language): Promise<string | undefined> => {
-    // The remote greeting service supports more languages.
-    const greetings = {
-      [Language.ENGLISH]: 'Hello, world',
-      [Language.CHINESE]: '你好，世界',
-      [Language.FRENCH]: 'Bonjour, monde',
-      [Language.SPANISH]: 'Hola mundo',
-      [Language.PORTUGUESE]: 'Olá mundo',
-      [Language.ARABIC]: 'مرحبا بالعالم',
-      [Language.HINDI]: 'नमस्ते दुनिया',
-    };
-    await new Promise((resolve) => setTimeout(resolve, 200)); // Simulate a network call
-    return greetings[toLanguage];
-  },
-};
-
-const { callGreetingService } = wf.proxyActivities<typeof activities>({
-  startToCloseTimeout: '1 minute',
-});
