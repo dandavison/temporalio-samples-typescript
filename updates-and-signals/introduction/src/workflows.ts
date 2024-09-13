@@ -69,16 +69,20 @@ export const mySignal = wf.defineSignal('mySignal');
 export async function myWorkflow(): Promise<MyWorkflowOutput> {
   let x = 0;
   let y = 0;
+  const lock = new Mutex();
+
   wf.setHandler(mySignal, async () => {
-    const data = await myActivity();
-    x = data.x;
+    await lock.runExclusive(async () => {
+      const data = await myActivity();
+      x = data.x;
 
-    // 🐛🐛 Bug!! If multiple instances of this handler are executing
-    // concurrently, then there may be times when the Workflow has x from one
-    // Activity execution and y from another.
-    await wf.sleep(500); // or await anything else
+      // ✅ OK: node's event loop may switch now to a different handler
+      // execution, or to the main workflow function, but no other execution of
+      // this handler can run until this execution finishes.
+      await wf.sleep(500); // or await anything else
 
-    y = data.y;
+      y = data.y;
+    });
   });
   return {
     name: 'hello',
