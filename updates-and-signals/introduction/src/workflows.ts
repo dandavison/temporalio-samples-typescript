@@ -2,13 +2,13 @@ import * as wf from '@temporalio/workflow';
 import { Mutex } from 'async-mutex';
 
 export enum Language {
+  ARABIC = 'ARABIC',
   CHINESE = 'CHINESE',
   ENGLISH = 'ENGLISH',
   FRENCH = 'FRENCH',
-  SPANISH = 'SPANISH',
-  PORTUGUESE = 'PORTUGUESE',
-  ARABIC = 'ARABIC',
   HINDI = 'HINDI',
+  PORTUGUESE = 'PORTUGUESE',
+  SPANISH = 'SPANISH',
 }
 
 interface GetLanguagesInput {
@@ -19,6 +19,8 @@ interface ApproveInput {
   name: string;
 }
 
+// 👉 Use the objects returned by defineQuery/defineSignal/defineUpdate to set
+// the message handlers in Workflow code, and to send messages from Client code.
 export const getLanguages = wf.defineQuery<Language[], [GetLanguagesInput]>('getLanguages');
 export const approve = wf.defineSignal<[ApproveInput]>('approve');
 export const setLanguage = wf.defineUpdate<Language, [Language]>('setLanguage');
@@ -29,8 +31,8 @@ export async function greetingWorkflow(): Promise<string> {
   // The workflow has built-in support for two languages only (see remote
   // greeting service below for support for more languages).
   const greetings: Partial<Record<Language, string>> = {
-    [Language.ENGLISH]: 'Hello, world',
     [Language.CHINESE]: '你好，世界',
+    [Language.ENGLISH]: 'Hello, world',
   };
 
   let approvedForRelease = false;
@@ -38,7 +40,8 @@ export async function greetingWorkflow(): Promise<string> {
   let language = Language.ENGLISH;
 
   wf.setHandler(getLanguages, (input: GetLanguagesInput): Language[] => {
-    // 👉 A Query handler returns a value: it can inspect but must not mutate the Workflow state.
+    // 👉 A Query handler returns a value: it must not mutate the Workflow state
+    // and cannot perform async operations.
     if (input.includeUnsupported) {
       return Object.values(Language);
     } else {
