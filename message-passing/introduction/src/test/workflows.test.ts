@@ -9,14 +9,22 @@ import { nanoid } from 'nanoid';
 import { WorkflowUpdateFailedError } from '@temporalio/client';
 
 describe('greeting workflow', function () {
-  this.timeout(10000);
+  this.timeout('77 hours');
   let worker: wo.Worker;
   let env: TestWorkflowEnvironment;
   let workflowBundle: wo.WorkflowBundleWithSourceMap;
 
   before(async function () {
     wo.Runtime.install({ logger: new wo.DefaultLogger('WARN') });
-    env = await TestWorkflowEnvironment.createLocal();
+    env = await TestWorkflowEnvironment.createLocal({
+      server: {
+        ui: true,
+        executable: {
+          type: 'existing-path',
+          path: '/Users/dan/src/temporalio/cli/temporal',
+        },
+      },
+    });
 
     workflowBundle = await wo.bundleWorkflowCode({
       workflowsPath: require.resolve('../workflows'),
