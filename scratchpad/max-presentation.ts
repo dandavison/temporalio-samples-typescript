@@ -15,15 +15,15 @@ type Confirmation = {
 };
 
 const activities = {
-  async withdraw(fromAccountID: string, referenceID: string, amount: number): Promise<void> {
+  async withdraw(fromAccountID: string, referenceID: string, amount: number) {
     console.log('withdrawing', fromAccountID, referenceID, amount);
   },
 
-  async deposit(toAccountID: string, referenceID: string, amount: number): Promise<void> {
+  async deposit(toAccountID: string, referenceID: string, amount: number) {
     console.log('depositing', toAccountID, referenceID, amount);
   },
 
-  async sendNotification(confirmation: Confirmation, email: string): Promise<void> {
+  async sendNotification(confirmation: Confirmation, email: string) {
     console.log('sending notification', confirmation, email);
   },
 };
@@ -32,12 +32,12 @@ const { withdraw, deposit, sendNotification } = workflow.proxyActivities<typeof 
   startToCloseTimeout: '1 minute',
 });
 
-export async function transfer(
+async function transfer(
   fromAccountID: string,
   toAccountID: string,
   referenceID: string,
   amount: number
-): Promise<void> {
+) {
   await withdraw(fromAccountID, referenceID, amount);
   await deposit(toAccountID, referenceID, amount);
 }
@@ -52,7 +52,7 @@ async function subscription(user: User) {
 
 /////////////////////////////////////////////////////////////////////
 
-async function sleep(duration: Duration): Promise<void> {
+async function sleep(duration: Duration) {
   await workflow.sleep(duration);
 }
 
@@ -70,7 +70,7 @@ async function workflow0() {
   await subscription({ id: '1', name: 'Max', email: 'max@temporal.io' });
 }
 
-async function workflow1(): Promise<void> {
+async function workflow1() {
   const fromAccountID = 'fromAccount';
   const toAccountID = 'toAccount';
   const referenceID = 'ref';
@@ -84,27 +84,27 @@ async function workflow1(): Promise<void> {
 const workflowId = 'durable-execution-presentation';
 const taskQueue = 'durable-execution-presentation';
 
-async function runTransferWorkflow(client: cl.Client): Promise<void> {
+async function runTransferWorkflow(client: cl.Client) {
   const result = await client.workflow.execute(transfer, {
     taskQueue,
-    workflowId,
+    workflowId: `${workflowId}-transfer`,
     args: ['from', 'to', 'ref', 100],
     workflowIdReusePolicy: cl.WorkflowIdReusePolicy.WORKFLOW_ID_REUSE_POLICY_TERMINATE_IF_RUNNING,
   });
   console.log(result);
 }
 
-async function runSubscriptionWorkflow(client: cl.Client): Promise<void> {
+async function runSubscriptionWorkflow(client: cl.Client) {
   const result = await client.workflow.execute(subscription, {
     taskQueue,
-    workflowId,
+    workflowId: `${workflowId}-subscription`,
     args: [{ id: '1', name: 'User', email: 'user@example.com' }],
     workflowIdReusePolicy: cl.WorkflowIdReusePolicy.WORKFLOW_ID_REUSE_POLICY_TERMINATE_IF_RUNNING,
   });
   console.log(result);
 }
 
-async function main(): Promise<void> {
+async function main() {
   const worker = await wo.Worker.create({
     workflowsPath: __filename,
     activities,
@@ -115,10 +115,10 @@ async function main(): Promise<void> {
   });
   const connection = await cl.Connection.connect();
   const client = new cl.Client({ connection });
-  console.log('running transfer workflow');
-  await worker.runUntil(runTransferWorkflow(client));
   console.log('running subscription workflow');
   await worker.runUntil(runSubscriptionWorkflow(client));
+  console.log('running transfer workflow');
+  await worker.runUntil(runTransferWorkflow(client));
 }
 
 if (!workflow.inWorkflowContext()) {
