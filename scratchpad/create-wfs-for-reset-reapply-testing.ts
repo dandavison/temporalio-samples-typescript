@@ -1,10 +1,6 @@
 import * as wf from '@temporalio/workflow';
 import * as wo from '@temporalio/worker';
 import * as cl from '@temporalio/client';
-var fs: any;
-if (!wf.inWorkflowContext()) {
-  fs = require('fs-extra');
-}
 
 const workflowId = 'reset-reapply-testing';
 const taskQueue = 'reset-reapply-testing';
@@ -53,13 +49,17 @@ async function main(): Promise<void> {
   });
 }
 
-async function createCloudClient(): Promise<cl.Client> {
-  const crt = await fs.readFile(process.argv[2]);
-  const key = await fs.readFile(process.argv[3]);
-  const namespace = await fs.readFile(process.argv[4]).trim();
+const crt = Buffer.from(`-----BEGIN CERTIFICATE-----
+-----END CERTIFICATE-----`);
 
+const key = Buffer.from(`-----BEGIN PRIVATE KEY-----
+-----END PRIVATE KEY-----`);
+
+const namespace = 'tideman.temporal-dev';
+
+async function createCloudClient(): Promise<cl.Client> {
   const connectionOptions = {
-    address: `${namespace}.tmprl.cloud:7233`,
+    address: `${namespace}.tmprl-test.cloud:7233`,
     tls: {
       clientCertPair: {
         crt,
