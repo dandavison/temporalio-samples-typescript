@@ -12,16 +12,25 @@ async function run() {
   const client = new Client({ connection });
   const workflowId = 'transaction-' + transactionID;
 
-  const transaction = client.workflow.withStart(transactionWorkflow, {
-    workflowId,
-    args: [transactionID],
-    taskQueue: 'early-return',
-  });
+  const startWorkflowOperation = {
+    workflowTypeOrFunc: transactionWorkflow,
+    options: {
+      workflowId,
+      args: [transactionID] as [string],
+      taskQueue: 'early-return',
+    },
+  };
 
-  const earlyConfirmation = await transaction.executeUpdate(getTransactionConfirmation);
-  const finalReport = await transaction.result();
+  const [wfHandle, earlyReturn] = await client.workflow.executeUpdateWithStart(
+    getTransactionConfirmation,
+    { args: [] },
+    startWorkflowOperation
+  );
 
-  console.log(`transaction confirmation: ${JSON.stringify(earlyConfirmation)}`);
+  const earlyReturnResult = await earlyReturn;
+  const finalReport = await wfHandle.result();
+
+  console.log(`transaction confirmation: ${JSON.stringify(earlyReturnResult)}`);
   console.log(`transaction report: ${JSON.stringify(finalReport)}`);
 }
 
