@@ -1,14 +1,15 @@
-import { condition, setHandler, sleep } from '@temporalio/workflow';
+import * as wf from '@temporalio/workflow';
 import { getTransactionConfirmation, TransactionReport } from './shared';
 
 export async function transactionWorkflow(id: string): Promise<TransactionReport> {
   let confirmed = false;
-  setHandler(getTransactionConfirmation, () => {
-    confirmed = true;
-    return { id, status: 'confirmed' };
+  wf.setHandler(getTransactionConfirmation, async () => {
+    await wf.condition(() => confirmed);
+    const status = 'confirmed' as const;
+    return { id, status };
   });
-  await condition(() => confirmed);
-  await sleep(1000);
+  await wf.sleep(1000);
+  confirmed = true;
   let amount = 77;
-  return { id, amount, status: 'complete' };
+  return { id, finalAmount: amount, status: 'complete' };
 }

@@ -3,12 +3,12 @@ import { defineUpdate } from '@temporalio/workflow';
 export interface TransactionReport {
   id: string;
   status: 'complete' | 'failed';
-  amount: number;
+  finalAmount?: number;
 }
 
 export interface TransactionConfirmation {
   id: string;
-  status: string;
+  status: 'confirmed';
 }
 
 export const getTransactionConfirmation = defineUpdate<TransactionConfirmation, []>('get-transaction-confirmation');
